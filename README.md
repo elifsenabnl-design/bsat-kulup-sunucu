@@ -1,29 +1,31 @@
+cat > README.md << 'EOF'
 # Bilişim Kulübü Sunucusu
 
 **Ad:** Elif Sena Benli  
 **Port:** 8046
 
 ## Adım 1: Makineyi tanıma
-Ubuntu ortamında donanım ve ağ durumunu görmek için `free`, `df`, `nproc` ve `ip` komutlarını sırayla çalıştırıp çıktıyı `kanitlar/1-makine.txt` dosyasına kaydettim. Bu komutlarla bellek miktarını, kök (`/`) disk doluluğunu, çekirdek sayısını ve ağ arayüzlerinin IP adreslerini kontrol ettim. Makineye özel kesin GB, disk doluluk oranı, çekirdek sayısı ve IP değerlerini kendi `kanitlar/1-makine.txt` çıktınızdan kontrol edip teyit etmelisiniz (14. haftadaki kontrol sınavında kendi çıktılarınız sorulacak).
+`free -h`, `df -h /`, `nproc` ve `ip -br a` komutlarının çıktısını `kanitlar/1-makine.txt` dosyasına kaydettim. Makinemde <BELLEK_GB> GB bellek, kök diskte %<DISK_DOLULUK> doluluk ve <CEKIRDEK_SAYISI> işlemci çekirdeği var; IP adresim 192.168.105.77.
 
 ## Adım 2: Kulüp klasörü
-`groupadd` ile `kulup` grubunu oluşturdum, `usermod` ile kendi kullanıcımı gruba ekledim ve `mkdir` + `chown` ile `/srv/kulup` klasörünün sahipliğini kendime ve `kulup` grubuna verdim. İzinleri `775` (`drwxrwxr-x`) yaptım; böylece ben ve kulüp grubundaki kullanıcılar okuyup yazabilir ve klasöre girebilir, diğer kullanıcılar ise yalnızca okuyup girebilir.
+`groupadd` ile `kulup` grubunu açtım, `usermod -aG` ile kendimi gruba ekledim, `mkdir` ve `chown` ile `/srv/kulup` klasörünü oluşturup sahibini ben, grubunu `kulup` yaptım. `chmod 775` ile ben ve grup okuyup yazabiliyoruz, diğerleri yalnızca okuyup girebiliyor. `sudo` parolası zaman aşımına uğrayınca komutları tek tek çalıştırmam gerekti.
 
 ## Adım 3: Web sunucusu
-Ubuntu'da `apt` ile Nginx'i kurduktan sonra `/etc/nginx/sites-available/default` dosyasında `listen 80 default_server;`, `listen [::]:80 default_server;` ve `root /var/www/html;` satırlarını sırasıyla `8046` ve `/srv/kulup` olacak şekilde güncelledim; yedeğini `kanitlar/3-nginx-ayar.txt` olarak aldım. `systemctl restart nginx` servisi yeni ayarlarla yeniden başlatır, `systemctl enable nginx` ise servisin sistem açılışında otomatik başlamasını sağlar.
+Nginx'i `apt` ile kurdum. `/etc/nginx/sites-available/default` dosyasında iki `listen` satırını 80 yerine 8046 yaptım ve `root` satırını `/srv/kulup` olarak değiştirdim, dosyanın kopyasını `kanitlar/3-nginx-ayar.txt` olarak aldım. `systemctl restart nginx` servisi hemen yeniden başlatır, `systemctl enable nginx` ise bilgisayar açılınca kendiliğinden başlamasını sağlar.
 
 ## Adım 4: Duyuru betiği ve cron
-`duyuru.sh` betiği `duyurular.txt` içindeki duyuru satırlarını sayıp tarih-saat bilgisiyle birleştirerek `/srv/kulup/index.html` dosyasını üretiyor. `crontab -e` içine `*/5 * * * * /home/<kullanici-adiniz>/kulup-sunucu/duyuru.sh` satırını ekleyerek betiğin her 5 dakikada bir çalışmasını sağladım. `cron` betiği kullanıcının çalışma dizininde başlatmadığı için `./duyuru.sh` çalışmaz; bu nedenle tam yol yazılır.
+`duyuru.sh`, `duyurular.txt` içindeki satırları sayıp tarih ve saatle birlikte `/srv/kulup/index.html` sayfasına yazıyor. `crontab -e` içine `*/5 * * * * /home/elifsena/kulup-sunucu/duyuru.sh` satırını ekledim, böylece betik her 5 dakikada bir çalışıyor. Cron betiği benim klasörümde başlatmadığı için `./duyuru.sh` yerine tam yolu yazdım. Kontrol ederken `crontab -l` yerine yanlışlıkla `crontab -1` yazıp hata aldım.
 
 ## Adım 5: Ağdan kontrol
-`ss` ve `grep` ile `8046` portunun dinlemede olduğunu, `curl` ile `http://localhost:8046` üzerinden yanıt başlıklarını doğruladım. `HTTP/1.1 200 OK` (veya `200 OK`), sunucunun isteği başarıyla aldığı ve sayfanın sorunsuz döndüğü anlamına gelir.
+`ss -tln | grep 8046` ile 8046 portunun dinlendiğini gördüm. `curl -I http://localhost:8046` çıktısında `HTTP/1.1 200 OK` yazdı, yani sunucu isteği başarıyla yanıtladı. Tarayıcıdan da kulübün sayfası açıldı.
 
 ## Adım 6: Günlükler
-`journalctl` ile `nginx` servisinin son systemd kayıtlarını, `tail` ile de `/var/log/nginx/access.log` dosyasının son satırlarını inceledim. Erişim günlüğündeki her satır isteğin geldiği IP adresini, zaman damgasını, istenen yolu/HTTP metodunu ve dönen durum kodunu gösterir.
+`journalctl -u nginx -n 5` ile Nginx'in yeniden başlatılma kayıtlarını, `sudo tail -n 5 /var/log/nginx/access.log` ile son istekleri inceledim. Erişim günlüğündeki bir satırda isteği yapanın IP adresini, zamanı, istenen sayfayı ve yanıt kodunu görebiliyorum. Tarayıcının otomatik istediği `favicon.ico` için `404` satırı da vardı.
 
 ## Adım 7: Yedek
-`~/yedek` klasörünü oluşturup `tar` ile `/srv/kulup` dizinini `kulup-YYYY-AA-GG.tar.gz` biçiminde sıkıştırılmış arşive aldım ve içeriğini açmadan listeledim.
+`~/yedek` klasörünü açtım ve `tar -czf` ile `/srv/kulup` klasörünü `kulup-2026-12-19.tar.gz` adıyla sıkıştırdım. `tar -tzf` ile arşivin içini açmadan listeledim.
 
 ## Yapay zekâ kullanımı
-Komutların mantığını netleştirmek, takıldığım noktalarda hata nedenlerini kontrol etmek ve bu `README.md` taslağını düzenlemek için yapay zekâdan yararlandım. Çalıştırdığım komutların çıktılarını kendi terminalimde inceledim ve kontrol sınavına hazırlanmak için kanıt dosyalarımı bizzat okudum.
+Ödevi Claude ile sohbet ederek adım adım yaptım. Komutların ne işe yaradığını açıklattım, aldığım hataların nedenini (parola zaman aşımı, yazım hataları) birlikte buldum ve README taslağını kontrol ettirdim. Komutları kendi terminalimde çalıştırdım, çıktıları kendim okudum.
+EOF
 
