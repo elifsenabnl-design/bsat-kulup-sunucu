@@ -1,0 +1,2 @@
+drwxrwxr-x 2 elifsena kulup 4096 Dec 19 17:10 /srv/kulup
+kulup:x:1001:elifsena
